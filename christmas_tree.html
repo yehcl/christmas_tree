@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 星願聖誕樹 · 電影級光影互動夜空</title>
+  <style>
+    :root {
+      --panel-bg: rgba(11, 20, 40, 0.46);
+      --panel-border: rgba(255, 255, 255, 0.18);
+      --panel-highlight: rgba(255, 255, 255, 0.08);
+      --text-primary: #f6f8ff;
+      --text-muted: rgba(220, 232, 255, 0.72);
+      --accent: #ffd873;
+      --accent-2: #34d399;
+      --accent-glow: rgba(255, 216, 115, 0.38);
+      --bg-fallback: #030714;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-fallback);
+      color: var(--text-primary);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    canvas#sceneCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      z-index: 1;
+    }
+
+    canvas#sceneCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* Cinematic subtle vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at 50% 48%, transparent 54%, rgba(2, 5, 14, 0.56) 100%);
+    }
+
+    /* Top-Left Minimalist Header */
+    .hero-badge {
+      position: fixed;
+      top: 20px;
+      left: 22px;
+      z-index: 10;
+      padding: 10px 16px;
+      border-radius: 16px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow:
+        0 14px 38px rgba(0, 0, 0, 0.38),
+        inset 0 1px 0 var(--panel-highlight);
+      backdrop-filter: blur(18px) saturate(145%);
+      -webkit-backdrop-filter: blur(18px) saturate(145%);
+      pointer-events: none;
+      transition: border-color 0.5s ease;
+    }
+
+    .hero-kicker {
+      font-size: 0.64rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 3px;
+      transition: color 0.5s ease;
+    }
+
+    .hero-title {
+      font-size: clamp(0.98rem, 1.6vw, 1.22rem);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .hero-sub {
+      margin-top: 3px;
+      font-size: 0.71rem;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* Floating Blessing Toast Banner (Firework / Wish Trigger) */
+    .floating-blessing {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      transform: translateY(10px) scale(0.96);
+      z-index: 11;
+      max-width: min(420px, calc(100vw - 388px));
+      padding: 11px 20px;
+      border-radius: 18px;
+      background: rgba(12, 22, 44, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), 0 0 28px var(--accent-glow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      text-align: left;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .floating-blessing.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .floating-blessing-text {
+      font-size: clamp(0.86rem, 1.35vw, 0.98rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      line-height: 1.45;
+      color: #fffaf0;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Top-Right Corner Custom Blessing Card */
+    .blessing-corner {
+      position: fixed;
+      top: 22px;
+      right: 24px;
+      z-index: 12;
+      width: min(300px, calc(100vw - 48px));
+      padding: 15px 17px;
+      border-radius: 18px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 223, 140, 0.36);
+      box-shadow:
+        0 16px 38px rgba(0, 0, 0, 0.42),
+        0 0 26px var(--accent-glow),
+        inset 0 1px 0 var(--panel-highlight);
+      backdrop-filter: blur(18px) saturate(145%);
+      -webkit-backdrop-filter: blur(18px) saturate(145%);
+      opacity: 0;
+      transform: translateY(-12px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .blessing-corner.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .blessing-corner-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+    }
+
+    .blessing-tag {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+    }
+
+    .mini-btn {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 0.72rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: var(--accent);
+    }
+
+    .blessing-body {
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: #fffdf8;
+      word-break: break-word;
+      user-select: text;
+    }
+
+    .blessing-foot {
+      margin-top: 9px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Corner Glassmorphism Control Panel */
+    .glass-panel {
+      position: fixed;
+      bottom: 22px;
+      right: 24px;
+      z-index: 15;
+      width: min(332px, calc(100vw - 32px));
+      padding: 16px 18px;
+      border-radius: 22px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(22px) saturate(155%);
+      -webkit-backdrop-filter: blur(22px) saturate(155%);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .panel-section-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .theme-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 6px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.74rem;
+      cursor: pointer;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .theme-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .theme-btn.active {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: var(--accent);
+      box-shadow: 0 0 18px var(--accent-glow);
+      font-weight: 600;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .swatch-classic { background: linear-gradient(90deg, #10b981, #ffd86b); }
+    .swatch-aurora { background: linear-gradient(90deg, #38bdf8, #a5f3fc); }
+    .swatch-dream { background: linear-gradient(90deg, #f472b6, #a78bfa); }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .glass-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.79rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      white-space: nowrap;
+    }
+
+    .glass-action-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: translateY(-1px);
+    }
+
+    .glass-action-btn.playing {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: rgba(110, 231, 183, 0.55);
+      color: #e6fff5;
+      box-shadow: 0 0 16px rgba(52, 211, 153, 0.22);
+    }
+
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+
+    .eq-bars span {
+      width: 2.5px;
+      height: 4px;
+      border-radius: 2px;
+      background: currentColor;
+      transition: height 0.2s ease;
+    }
+
+    .glass-action-btn.playing .eq-bars span:nth-child(1) { animation: eqBounce 0.7s ease-in-out infinite; }
+    .glass-action-btn.playing .eq-bars span:nth-child(2) { animation: eqBounce 0.7s ease-in-out 0.2s infinite; }
+    .glass-action-btn.playing .eq-bars span:nth-child(3) { animation: eqBounce 0.7s ease-in-out 0.4s infinite; }
+
+    @keyframes eqBounce {
+      0%, 100% { height: 4px; }
+      50% { height: 12px; }
+    }
+
+    .firework-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: 15px;
+      border: 1px solid rgba(255, 224, 140, 0.45);
+      background: linear-gradient(135deg, rgba(255, 216, 115, 0.22), rgba(255, 138, 101, 0.22));
+      color: #fff9e8;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), 0 0 18px var(--accent-glow);
+      transition: all 0.22s ease;
+    }
+
+    .firework-btn:hover {
+      background: linear-gradient(135deg, rgba(255, 216, 115, 0.32), rgba(255, 138, 101, 0.32));
+      transform: translateY(-1px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 24px var(--accent-glow);
+    }
+
+    .firework-btn:active {
+      transform: scale(0.985);
+    }
+
+    .kbd-hint {
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.88);
+      font-weight: 500;
+    }
+
+    /* Wish Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(2, 6, 16, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(420px, 100%);
+      border-radius: 22px;
+      padding: 24px;
+      background: linear-gradient(155deg, rgba(20, 32, 60, 0.94), rgba(8, 15, 32, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 26px 64px rgba(0, 0, 0, 0.65), 0 0 32px var(--accent-glow);
+      transform: scale(0.95) translateY(10px);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-overlay.open .modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h2 {
+      font-size: 1.12rem;
+      color: #fff6db;
+    }
+
+    .modal-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .field {
+      margin-bottom: 13px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(4, 9, 20, 0.65);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .field textarea {
+      resize: vertical;
+      min-height: 82px;
+      line-height: 1.5;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .chip-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e6efff;
+      font-size: 0.74rem;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .form-err {
+      min-height: 18px;
+      font-size: 0.78rem;
+      color: #ff8e8e;
+      margin-bottom: 8px;
+    }
+
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      padding: 8px 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .btn-submit {
+      padding: 8px 20px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #ffe082, #ff9f43);
+      color: #1f1402;
+      font-weight: 700;
+      font-family: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
+      .hero-badge {
+        top: 14px;
+        left: 14px;
+        padding: 10px 14px;
+      }
+      .hero-sub { display: none; }
+      .blessing-corner {
+        top: 14px;
+        right: 14px;
+        width: min(215px, 52vw);
+        padding: 11px 13px;
+      }
+      .floating-blessing {
+        bottom: auto;
+        top: 72px;
+        left: 50%;
+        max-width: calc(100vw - 32px);
+        transform: translate(-50%, 8px) scale(0.96);
+        text-align: center;
+      }
+      .floating-blessing.show {
+        transform: translate(-50%, 0) scale(1);
+      }
+      .glass-panel {
+        right: 50%;
+        bottom: 14px;
+        transform: translateX(50%);
+        width: calc(100vw - 24px);
+        max-width: 380px;
+        padding: 13px 14px;
+        gap: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas" aria-label="3D 粒子夜空聖誕樹互動場景"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Top-left Cinematic Header -->
+  <header class="hero-badge">
+    <div class="hero-kicker">WINTER SOLSTICE · 3D LIGHT EDITION</div>
+    <h1 class="hero-title">🎄 星願聖誕樹</h1>
+    <p class="hero-sub">拖曳旋轉視角・移動滑鼠吹動星雪・空白鍵綻放煙火</p>
+  </header>
+
+  <!-- Floating Blessing Banner when Firing Fireworks / Shooting Star -->
+  <div class="floating-blessing" id="floatingBlessing" role="status" aria-live="polite">
+    <div class="floating-blessing-text" id="floatingBlessingText"></div>
+  </div>
+
+  <!-- Top-right Custom Blessing Corner Card -->
+  <aside class="blessing-corner" id="blessingCorner" aria-live="polite">
+    <div class="blessing-corner-head">
+      <span class="blessing-tag">✨ 我的聖誕祝福</span>
+      <button type="button" class="mini-btn" id="editWishBtn">編輯</button>
+    </div>
+    <p class="blessing-body" id="blessingBody"></p>
+    <div class="blessing-foot">
+      <span id="blessingAuthor">來自 星夜旅人</span>
+      <span id="blessingTime"></span>
+    </div>
+  </aside>
+
+  <!-- Bottom-right Glassmorphism Control Panel -->
+  <section class="glass-panel" aria-label="聖誕樹光影控制面板">
+    <div>
+      <div class="panel-section-label">
+        <span>主題色系</span>
+        <span id="themeNameLabel">經典金綠</span>
+      </div>
+      <div class="theme-grid" role="group" aria-label="切換主題色系">
+        <button type="button" class="theme-btn active" data-theme="classic">
+          <span class="swatch swatch-classic"></span>
+          <span>經典金綠</span>
+        </button>
+        <button type="button" class="theme-btn" data-theme="aurora">
+          <span class="swatch swatch-aurora"></span>
+          <span>極光冰藍</span>
+        </button>
+        <button type="button" class="theme-btn" data-theme="dream">
+          <span class="swatch swatch-dream"></span>
+          <span>夢幻粉紫</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button type="button" class="glass-action-btn" id="musicToggleBtn" aria-pressed="false">
+        <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span id="musicBtnLabel">八音盒：靜音</span>
+      </button>
+      <button type="button" class="glass-action-btn" id="openWishBtn">
+        <span>💌 許願小卡</span>
+      </button>
+    </div>
+
+    <button type="button" class="firework-btn" id="fireworkBtn">
+      <span>🎆 施放煙火 / 許願流星</span>
+      <span class="kbd-hint">Space</span>
+    </button>
+  </section>
+
+  <!-- Wish Modal -->
+  <div class="modal-overlay" id="wishModal" role="dialog" aria-modal="true" aria-labelledby="wishModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="wishModalTitle">✨ 寫下你的聖誕星願</h2>
+        <button type="button" class="modal-close" id="closeWishBtn" aria-label="關閉">×</button>
+      </div>
+      <form id="wishForm" novalidate>
+        <div class="field">
+          <label for="wishAuthorInput">署名（選填）</label>
+          <input id="wishAuthorInput" type="text" maxlength="24" placeholder="例如：小雪、星夜旅人" />
+        </div>
+        <div class="field">
+          <label for="wishTextInput">聖誕祝福或心願</label>
+          <textarea id="wishTextInput" maxlength="120" placeholder="對着樹頂的星星許願吧..."></textarea>
+        </div>
+        <div class="preset-chips">
+          <button type="button" class="chip-btn" data-preset="願新的一年如極光般燦爛，平安喜樂、心想事成 ✨">極光心願 ✨</button>
+          <button type="button" class="chip-btn" data-preset="Merry Christmas！願星光與溫暖常伴你左右 🎄">星光溫暖 🎄</button>
+          <button type="button" class="chip-btn" data-preset="祝這個冬天有雪、有光，還有所有美好的相遇 ❄️">美好相遇 ❄️</button>
+        </div>
+        <div class="form-err" id="wishErr" role="alert"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn-ghost" id="cancelWishBtn">取消</button>
+          <button type="submit" class="btn-submit">點亮祝福</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. Themes & Color Palettes
+      // =========================================================================
+      const THEMES = {
+        classic: {
+          name: "經典金綠",
+          accent: "#ffd873",
+          accentGlow: "rgba(255, 216, 115, 0.38)",
+          skyTop: "#020612",
+          skyMid: "#071428",
+          skyBot: "#0c223f",
+          auroraA: "#26d094",
+          auroraB: "#ffd666",
+          auroraC: "#3898ec",
+          foliageColors: ["#18b86a", "#26d97f", "#0f8f53", "#4be898", "#ffd86b", "#ffbe3d"],
+          ribbonColors: ["#ffe58f", "#ffd04d", "#fff5cc"],
+          ornamentColors: ["#ff4d6d", "#ffd166", "#4cc9f0", "#ff9f1c", "#f8edeb"],
+          bokehColors: ["rgba(255, 216, 115, 0.10)", "rgba(52, 211, 153, 0.08)", "rgba(125, 211, 252, 0.07)"],
+          fireworkColors: ["#ffd166", "#ff5c77", "#4be898", "#7dd3fc", "#fff3b0"],
+          starColor: "#ffe999"
+        },
+        aurora: {
+          name: "極光冰藍",
+          accent: "#7dd3fc",
+          accentGlow: "rgba(125, 211, 252, 0.42)",
+          skyTop: "#020817",
+          skyMid: "#061b36",
+          skyBot: "#0b2e52",
+          auroraA: "#38bdf8",
+          auroraB: "#6ee7b7",
+          auroraC: "#818cf8",
+          foliageColors: ["#38bdf8", "#7dd3fc", "#22d3ee", "#6ee7b7", "#e0f2fe", "#a5b4fc"],
+          ribbonColors: ["#e0f7ff", "#7dd3fc", "#a5f3fc"],
+          ornamentColors: ["#e0f2fe", "#38bdf8", "#818cf8", "#6ee7b7", "#ffffff"],
+          bokehColors: ["rgba(125, 211, 252, 0.11)", "rgba(110, 231, 183, 0.09)", "rgba(199, 210, 254, 0.08)"],
+          fireworkColors: ["#7dd3fc", "#a5f3fc", "#6ee7b7", "#c4b5fd", "#ffffff"],
+          starColor: "#e0f7ff"
+        },
+        dream: {
+          name: "夢幻粉紫",
+          accent: "#f9a8d4",
+          accentGlow: "rgba(244, 114, 182, 0.40)",
+          skyTop: "#090414",
+          skyMid: "#190c2e",
+          skyBot: "#2a1447",
+          auroraA: "#f472b6",
+          auroraB: "#a78bfa",
+          auroraC: "#67e8f9",
+          foliageColors: ["#f472b6", "#c084fc", "#e879f9", "#a78bfa", "#fbcfe8", "#fde68a"],
+          ribbonColors: ["#fdf2f8", "#f9a8d4", "#ddd6fe"],
+          ornamentColors: ["#f472b6", "#c084fc", "#fde047", "#67e8f9", "#fff1f2"],
+          bokehColors: ["rgba(244, 114, 182, 0.10)", "rgba(167, 139, 250, 0.10)", "rgba(253, 230, 138, 0.07)"],
+          fireworkColors: ["#f9a8d4", "#c084fc", "#fde68a", "#67e8f9", "#fff5f7"],
+          starColor: "#ffe4f3"
+        }
+      };
+
+      let currentThemeKey = "classic";
+      let currentTheme = THEMES.classic;
+
+      // =========================================================================
+      // 2. Pre-rendered Offscreen Glow Sprite Cache (Key to 60fps!)
+      // =========================================================================
+      const spriteCache = new Map();
+
+      function getGlowSprite(hexColor, size) {
+        const key = hexColor + "_" + size;
+        if (spriteCache.has(key)) return spriteCache.get(key);
+
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext("2d");
+        const half = size * 0.5;
+
+        const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.18, hexColor);
+        grad.addColorStop(0.46, hexToRgba(hexColor, 0.24));
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+
+        gctx.fillStyle = grad;
+        gctx.fillRect(0, 0, size, size);
+
+        spriteCache.set(key, c);
+        return c;
+      }
+
+      function hexToRgba(hex, alpha) {
+        if (hex.startsWith("rgba") || hex.startsWith("rgb")) return hex;
+        let clean = hex.replace("#", "");
+        if (clean.length === 3) {
+          clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+        }
+        const num = parseInt(clean, 16);
+        const r = (num >> 16) & 255;
+        const g = (num >> 8) & 255;
+        const b = num & 255;
+        return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+      }
+
+      // =========================================================================
+      // 3. Canvas & Viewport Setup
+      // =========================================================================
+      const canvas = document.getElementById("sceneCanvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        initSkyBackdropElements();
+      }
+
+      // =========================================================================
+      // 4. 3D Tree Particle Geometry
+      // =========================================================================
+      const foliageParticles = [];
+      const ribbonParticles = [];
+      const ornamentParticles = [];
+      const basePoolParticles = [];
+      const giftParticles = [];
+
+      function buildTreeGeometry() {
+        foliageParticles.length = 0;
+        ribbonParticles.length = 0;
+        ornamentParticles.length = 0;
+        basePoolParticles.length = 0;
+        giftParticles.length = 0;
+
+        // 7-tier pine silhouette: y from -225 (top) to +185 (bottom)
+        const foliageCount = 660;
+        for (let i = 0; i < foliageCount; i++) {
+          const t = Math.pow(Math.random(), 0.72); // slightly denser toward lower tiers
+          const y = -222 + t * 405;
+          const tierProgress = (t * 6.5) % 1;
+          const tierFlair = 1 + 0.17 * tierProgress;
+          const baseRadius = (8 + t * 188) * tierFlair;
+
+          const angle = Math.random() * Math.PI * 2;
+          // Push most particles near outer surface for crisp conical silhouette + inner core depth
+          const radialMix = 0.38 + 0.62 * Math.pow(Math.random(), 0.45);
+          const branchWave = 1 + 0.1 * Math.sin(angle * 7 + Math.floor(t * 7));
+          const r = baseRadius * radialMix * branchWave;
+
+          const isGoldAccent = Math.random() < 0.24;
+          foliageParticles.push({
+            x: Math.cos(angle) * r,
+            y: y + Math.sin(tierProgress * Math.PI) * 5,
+            z: Math.sin(angle) * r,
+            size: isGoldAccent ? 2.4 + Math.random() * 2.4 : 2.1 + Math.random() * 2.7,
+            colorIdx: isGoldAccent ? (4 + (i % 2)) : (i % 4),
+            phase: Math.random() * Math.PI * 2,
+            twinkleSpeed: 1.5 + Math.random() * 2.5,
+            alpha: 0.65 + Math.random() * 0.35
+          });
+        }
+
+        // Two intertwined spiral light ribbons ascending the tree
+        const ribbonStrands = 2;
+        const pointsPerStrand = 105;
+        for (let s = 0; s < ribbonStrands; s++) {
+          const phaseOffset = s * Math.PI;
+          for (let i = 0; i < pointsPerStrand; i++) {
+            const norm = i / (pointsPerStrand - 1);
+            const y = 186 - norm * 406;
+            const radius = (1 - norm) * 204 + 9;
+            const angle = norm * Math.PI * 11.5 + phaseOffset;
+            ribbonParticles.push({
+              x: Math.cos(angle) * radius,
+              y: y,
+              z: Math.sin(angle) * radius,
+              norm: norm,
+              strand: s,
+              colorIdx: (i + s) % 3,
+              size: 3.1 + (1 - norm) * 1.4
+            });
+          }
+        }
+
+        // 48 glowing 3D ornament spheres
+        const ornamentCount = 48;
+        for (let i = 0; i < ornamentCount; i++) {
+          const t = 0.12 + (i / ornamentCount) * 0.85;
+          const y = -220 + t * 400;
+          const radius = (14 + t * 186) * 0.96;
+          const angle = i * 2.39996 + Math.random() * 0.25; // golden angle spacing
+          ornamentParticles.push({
+            x: Math.cos(angle) * radius,
+            y: y,
+            z: Math.sin(angle) * radius,
+            size: 5.5 + t * 3.2,
+            colorIdx: i % 5,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        // Ground light pool & snow ring beneath the tree
+        for (let i = 0; i < 95; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const r = 30 + Math.pow(Math.random(), 0.7) * 235;
+          basePoolParticles.push({
+            x: Math.cos(angle) * r,
+            y: 204 + (Math.random() - 0.5) * 6,
+            z: Math.sin(angle) * r,
+            size: 2.0 + Math.random() * 2.6,
+            colorIdx: i % 6,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        // Stylized glowing 3D gift boxes clustered around trunk base
+        const giftAnchors = [
+          { angle: 0.4, dist: 72, w: 32, h: 28, colorIdx: 0 },
+          { angle: 2.1, dist: 82, w: 28, h: 24, colorIdx: 2 },
+          { angle: 3.6, dist: 76, w: 34, h: 30, colorIdx: 1 },
+          { angle: 5.1, dist: 84, w: 26, h: 22, colorIdx: 3 }
+        ];
+        giftAnchors.forEach((g) => {
+          const cx = Math.cos(g.angle) * g.dist;
+          const cz = Math.sin(g.angle) * g.dist;
+          for (let p = 0; p < 18; p++) {
+            giftParticles.push({
+              x: cx + (Math.random() - 0.5) * g.w,
+              y: 198 - Math.random() * g.h,
+              z: cz + (Math.random() - 0.5) * g.w,
+              size: 2.8 + Math.random() * 1.8,
+              colorIdx: g.colorIdx
+            });
+          }
+        });
+      }
+
+      // =========================================================================
+      // 5. Night Sky Elements: Stars, Bokeh, 3D Snow, Shooting Stars, Fireworks
+      // =========================================================================
+      const bgStars = [];
+      const bokehOrbs = [];
+      const snow3D = [];
+      const shootingStars = [];
+      const fireworks = [];
+
+      function initSkyBackdropElements() {
+        bgStars.length = 0;
+        const starCount = Math.min(200, Math.floor((W * H) / 6800));
+        for (let i = 0; i < starCount; i++) {
+          bgStars.push({
+            x: Math.random() * W,
+            y: Math.random() * H * 0.85,
+            r: 0.55 + Math.random() * 1.45,
+            depth: 0.2 + Math.random() * 0.8,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.8 + Math.random() * 1.8
+          });
+        }
+
+        bokehOrbs.length = 0;
+        for (let i = 0; i < 20; i++) {
+          bokehOrbs.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 32 + Math.random() * 68,
+            vx: (Math.random() - 0.5) * 8,
+            vy: -4 - Math.random() * 9,
+            colorIdx: i % 3,
+            depth: 0.3 + Math.random() * 0.7,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        snow3D.length = 0;
+        const snowCount = 155;
+        for (let i = 0; i < snowCount; i++) {
+          snow3D.push({
+            x: (Math.random() - 0.5) * W * 1.6,
+            y: (Math.random() - 0.5) * H * 1.3,
+            z: -240 + Math.random() * 580,
+            speedY: 22 + Math.random() * 44,
+            swayAmp: 10 + Math.random() * 22,
+            swayFreq: 0.6 + Math.random() * 1.2,
+            phase: Math.random() * Math.PI * 2,
+            size: 1.4 + Math.random() * 2.8,
+            alpha: 0.32 + Math.random() * 0.58
+          });
+        }
+      }
+
+      function spawnShootingStar(isWish) {
+        const startX = W * (0.15 + Math.random() * 0.65);
+        const startY = H * (0.05 + Math.random() * 0.24);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const speed = isWish ? 780 + Math.random() * 220 : 560 + Math.random() * 260;
+        const angle = dir > 0 ? (0.36 + Math.random() * 0.22) : (Math.PI - 0.36 - Math.random() * 0.22);
+
+        shootingStars.push({
+          x: startX,
+          y: startY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          len: isWish ? 150 : 95,
+          life: 1,
+          decay: isWish ? 0.75 : 1.05,
+          width: isWish ? 3.2 : 2.1
+        });
+      }
+
+      function spawnFireworkBurst(x, y, palette) {
+        const count = 58;
+        const particles = [];
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+          const speed = 75 + Math.random() * 175;
+          const color = palette[i % palette.length];
+          particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1,
+            decay: 0.52 + Math.random() * 0.38,
+            size: 2.2 + Math.random() * 2.4,
+            color: color,
+            prevX: x,
+            prevY: y
+          });
+        }
+        fireworks.push({
+          exploded: true,
+          particles: particles
+        });
+      }
+
+      function launchCelebration() {
+        const palette = currentTheme.fireworkColors;
+        const burstPositions = [
+          { x: W * (0.22 + Math.random() * 0.16), y: H * (0.18 + Math.random() * 0.16) },
+          { x: W * (0.62 + Math.random() * 0.18), y: H * (0.16 + Math.random() * 0.18) },
+          { x: W * (0.42 + Math.random() * 0.16), y: H * (0.12 + Math.random() * 0.12) }
+        ];
+
+        burstPositions.forEach((pos, idx) => {
+          setTimeout(() => {
+            spawnFireworkBurst(pos.x, pos.y, palette);
+          }, idx * 140);
+        });
+
+        spawnShootingStar(true);
+        setTimeout(() => spawnShootingStar(true), 240);
+
+        showCelebrationBlessing();
+      }
+
+      // =========================================================================
+      // 6. Floating Blessing Text
+      // =========================================================================
+      const floatingBlessingEl = document.getElementById("floatingBlessing");
+      const floatingBlessingTextEl = document.getElementById("floatingBlessingText");
+      let blessingTimer = null;
+      let customWishText = "";
+      let blessingIndex = 0;
+      const defaultBlessings = [
+        "✨ 流星劃過夜空，願你所有美好期待如期而至 ✨",
+        "🎄 Merry Christmas！願星光與溫暖常伴你左右",
+        "❄️ 在璀璨煙火下許願：歲歲平安，萬事順心",
+        "🌟 願這個冬夜的微光，照亮你來年的每一段旅程"
+      ];
+
+      function showCelebrationBlessing() {
+        let msg;
+        if (customWishText) {
+          msg = "✨ " + customWishText;
+        } else {
+          msg = defaultBlessings[blessingIndex % defaultBlessings.length];
+          blessingIndex++;
+        }
+        floatingBlessingTextEl.textContent = msg;
+        floatingBlessingEl.classList.add("show");
+        if (blessingTimer) clearTimeout(blessingTimer);
+        blessingTimer = setTimeout(() => {
+          floatingBlessingEl.classList.remove("show");
+        }, 3600);
+      }
+
+      // =========================================================================
+      // 7. Interactive Mouse / Drag Rotation & Parallax
+      // =========================================================================
+      let targetNormX = 0.5;
+      let targetNormY = 0.5;
+      let smoothNormX = 0.5;
+      let smoothNormY = 0.5;
+
+      let autoRotY = 0;
+      let dragRotOffset = 0;
+      let dragVelocity = 0;
+      let isDragging = false;
+      let lastPointerX = 0;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        isDragging = true;
+        lastPointerX = e.clientX;
+        dragVelocity = 0;
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        targetNormX = e.clientX / Math.max(1, W);
+        targetNormY = e.clientY / Math.max(1, H);
+        if (isDragging) {
+          const dx = e.clientX - lastPointerX;
+          lastPointerX = e.clientX;
+          dragVelocity = dx * 0.008;
+          dragRotOffset += dragVelocity;
+        }
+      }, { passive: true });
+
+      window.addEventListener("pointerup", () => {
+        isDragging = false;
+      });
+
+      // =========================================================================
+      // 8. Web Audio API Music Box (Muted by Default, Play on Click)
+      // =========================================================================
+      const musicToggleBtn = document.getElementById("musicToggleBtn");
+      const musicBtnLabel = document.getElementById("musicBtnLabel");
+
+      let audioCtx = null;
+      let masterGain = null;
+      let musicPlaying = false;
+      let noteTimer = null;
+      let noteCursor = 0;
+      let nextNoteTime = 0;
+
+      // Note frequencies (Hz)
+      const NOTE = {
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, R: 0
+      };
+
+      // Gentle Music Box arrangement: Jingle Bells chorus -> We Wish You a Merry Christmas
+      // Each item: [freq, beats]
+      const MELODY = [
+        // Jingle Bells
+        [NOTE.E5, 1], [NOTE.E5, 1], [NOTE.E5, 2],
+        [NOTE.E5, 1], [NOTE.E5, 1], [NOTE.E5, 2],
+        [NOTE.E5, 1], [NOTE.G5, 1], [NOTE.C5, 1.5], [NOTE.D5, 0.5], [NOTE.E5, 4],
+        [NOTE.F5, 1], [NOTE.F5, 1], [NOTE.F5, 1.5], [NOTE.F5, 0.5],
+        [NOTE.F5, 1], [NOTE.E5, 1], [NOTE.E5, 1], [NOTE.E5, 0.5], [NOTE.E5, 0.5],
+        [NOTE.E5, 1], [NOTE.D5, 1], [NOTE.D5, 1], [NOTE.E5, 1], [NOTE.D5, 2], [NOTE.G5, 2],
+        [NOTE.E5, 1], [NOTE.E5, 1], [NOTE.E5, 2],
+        [NOTE.E5, 1], [NOTE.E5, 1], [NOTE.E5, 2],
+        [NOTE.E5, 1], [NOTE.G5, 1], [NOTE.C5, 1.5], [NOTE.D5, 0.5], [NOTE.E5, 4],
+        [NOTE.F5, 1], [NOTE.F5, 1], [NOTE.F5, 1.5], [NOTE.F5, 0.5],
+        [NOTE.F5, 1], [NOTE.E5, 1], [NOTE.E5, 1], [NOTE.E5, 0.5], [NOTE.E5, 0.5],
+        [NOTE.G5, 1], [NOTE.G5, 1], [NOTE.F5, 1], [NOTE.D5, 1], [NOTE.C5, 3], [NOTE.R, 1],
+
+        // We Wish You a Merry Christmas
+        [NOTE.G4, 1],
+        [NOTE.C5, 1], [NOTE.C5, 0.5], [NOTE.D5, 0.5], [NOTE.C5, 0.5], [NOTE.B4, 0.5],
+        [NOTE.A4, 1], [NOTE.A4, 1], [NOTE.A4, 1],
+        [NOTE.D5, 1], [NOTE.D5, 0.5], [NOTE.E5, 0.5], [NOTE.D5, 0.5], [NOTE.C5, 0.5],
+        [NOTE.B4, 1], [NOTE.G4, 1], [NOTE.G4, 1],
+        [NOTE.E5, 1], [NOTE.E5, 0.5], [NOTE.F5, 0.5], [NOTE.E5, 0.5], [NOTE.D5, 0.5],
+        [NOTE.C5, 1], [NOTE.A4, 1], [NOTE.G4, 0.5], [NOTE.G4, 0.5],
+        [NOTE.A4, 1], [NOTE.D5, 1], [NOTE.B4, 1], [NOTE.C5, 3], [NOTE.R, 1]
+      ];
+
+      function initAudioEngine() {
+        if (audioCtx) return;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+
+        audioCtx = new AudioContextClass();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.28;
+
+        // Warm music-box filter & subtle echo
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 4600;
+
+        const delay = audioCtx.createDelay(1.0);
+        delay.delayTime.value = 0.26;
+        const delayFeedback = audioCtx.createGain();
+        delayFeedback.gain.value = 0.22;
+        const delayWet = audioCtx.createGain();
+        delayWet.gain.value = 0.24;
+
+        masterGain.connect(filter);
+        filter.connect(audioCtx.destination);
+        filter.connect(delay);
+        delay.connect(delayFeedback);
+        delayFeedback.connect(delay);
+        delay.connect(delayWet);
+        delayWet.connect(audioCtx.destination);
+      }
+
+      function playMusicBoxTine(freq, startTime) {
+        if (!audioCtx || !masterGain || freq <= 0) return;
+
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain1 = audioCtx.createGain();
+        const gain2 = audioCtx.createGain();
+
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(freq, startTime);
+
+        osc2.type = "triangle";
+        osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+        gain1.gain.setValueAtTime(0.0001, startTime);
+        gain1.gain.linearRampToValueAtTime(0.32, startTime + 0.012);
+        gain1.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.15);
+
+        gain2.gain.setValueAtTime(0.0001, startTime);
+        gain2.gain.linearRampToValueAtTime(0.075, startTime + 0.008);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.42);
+
+        osc1.connect(gain1);
+        osc2.connect(gain2);
+        gain1.connect(masterGain);
+        gain2.connect(masterGain);
+
+        osc1.start(startTime);
+        osc2.start(startTime);
+        osc1.stop(startTime + 1.2);
+        osc2.stop(startTime + 0.46);
+      }
+
+      function scheduleNotes() {
+        if (!musicPlaying || !audioCtx) return;
+        const beatDuration = 0.46; // gentle ~130 BPM 8th-friendly music box feel
+        while (nextNoteTime < audioCtx.currentTime + 0.22) {
+          const item = MELODY[noteCursor];
+          playMusicBoxTine(item[0], nextNoteTime);
+          nextNoteTime += item[1] * beatDuration;
+          noteCursor = (noteCursor + 1) % MELODY.length;
+        }
+      }
+
+      function setMusicState(shouldPlay) {
+        if (shouldPlay) {
+          initAudioEngine();
+          if (!audioCtx) return;
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume().catch(() => {});
+          }
+          musicPlaying = true;
+          nextNoteTime = audioCtx.currentTime + 0.06;
+          if (noteTimer) clearInterval(noteTimer);
+          noteTimer = setInterval(scheduleNotes, 60);
+          scheduleNotes();
+          musicToggleBtn.classList.add("playing");
+          musicToggleBtn.setAttribute("aria-pressed", "true");
+          musicBtnLabel.textContent = "八音盒：播放中";
+        } else {
+          musicPlaying = false;
+          if (noteTimer) {
+            clearInterval(noteTimer);
+            noteTimer = null;
+          }
+          if (audioCtx && audioCtx.state === "running") {
+            audioCtx.suspend().catch(() => {});
+          }
+          musicToggleBtn.classList.remove("playing");
+          musicToggleBtn.setAttribute("aria-pressed", "false");
+          musicBtnLabel.textContent = "八音盒：靜音";
+        }
+      }
+
+      musicToggleBtn.addEventListener("click", () => {
+        setMusicState(!musicPlaying);
+      });
+
+      // =========================================================================
+      // 9. Theme Switcher & UI Events
+      // =========================================================================
+      const themeButtons = document.querySelectorAll("[data-theme]");
+      const themeNameLabel = document.getElementById("themeNameLabel");
+
+      function applyTheme(themeKey) {
+        if (!THEMES[themeKey]) return;
+        currentThemeKey = themeKey;
+        currentTheme = THEMES[themeKey];
+
+        document.documentElement.style.setProperty("--accent", currentTheme.accent);
+        document.documentElement.style.setProperty("--accent-glow", currentTheme.accentGlow);
+        themeNameLabel.textContent = currentTheme.name;
+
+        themeButtons.forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-theme") === themeKey);
+        });
+      }
+
+      themeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyTheme(btn.getAttribute("data-theme"));
+        });
+      });
+
+      // Firework button & Spacebar shortcut
+      const fireworkBtn = document.getElementById("fireworkBtn");
+      fireworkBtn.addEventListener("click", () => {
+        launchCelebration();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea") return;
+        if (wishModal.classList.contains("open")) {
+          if (e.key === "Escape") closeWishModal();
+          return;
+        }
+        if (e.code === "Space") {
+          e.preventDefault();
+          launchCelebration();
+        }
+      });
+
+      // Wish Card Modal Logic
+      const wishModal = document.getElementById("wishModal");
+      const openWishBtn = document.getElementById("openWishBtn");
+      const editWishBtn = document.getElementById("editWishBtn");
+      const closeWishBtn = document.getElementById("closeWishBtn");
+      const cancelWishBtn = document.getElementById("cancelWishBtn");
+      const wishForm = document.getElementById("wishForm");
+      const wishAuthorInput = document.getElementById("wishAuthorInput");
+      const wishTextInput = document.getElementById("wishTextInput");
+      const wishErr = document.getElementById("wishErr");
+      const blessingCorner = document.getElementById("blessingCorner");
+      const blessingBody = document.getElementById("blessingBody");
+      const blessingAuthor = document.getElementById("blessingAuthor");
+      const blessingTime = document.getElementById("blessingTime");
+
+      function openWishModal() {
+        wishErr.textContent = "";
+        wishModal.classList.add("open");
+        setTimeout(() => wishTextInput.focus(), 60);
+      }
+
+      function closeWishModal() {
+        wishModal.classList.remove("open");
+      }
+
+      openWishBtn.addEventListener("click", openWishModal);
+      editWishBtn.addEventListener("click", openWishModal);
+      closeWishBtn.addEventListener("click", closeWishModal);
+      cancelWishBtn.addEventListener("click", closeWishModal);
+
+      wishModal.addEventListener("click", (e) => {
+        if (e.target === wishModal) closeWishModal();
+      });
+
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          wishTextInput.value = btn.getAttribute("data-preset") || "";
+          wishErr.textContent = "";
+          wishTextInput.focus();
+        });
+      });
+
+      wishForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = wishTextInput.value.trim();
+        const author = wishAuthorInput.value.trim();
+        if (!text) {
+          wishErr.textContent = "請先輸入一句聖誕心願或祝福喔！";
+          wishTextInput.focus();
+          return;
+        }
+        customWishText = text;
+        blessingBody.textContent = text;
+        blessingAuthor.textContent = author ? "來自 " + author : "來自 星夜旅人";
+        const now = new Date();
+        blessingTime.textContent =
+          String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+
+        blessingCorner.classList.add("visible");
+        closeWishModal();
+        launchCelebration();
+      });
+
+      // =========================================================================
+      // 10. Main Render Loop (60fps Optimized)
+      // =========================================================================
+      let lastTime = performance.now();
+      let nextAutoShootingStar = 2.8;
+      const projectedList = [];
+
+      function drawAurora(timeSec, pxOffset) {
+        const ribbons = [
+          { yBase: H * 0.18, amp: 34, freq: 0.0024, speed: 0.34, w: W * 0.28, h: H * 0.34, alpha: 0.10, color: currentTheme.auroraA },
+          { yBase: H * 0.24, amp: 28, freq: 0.0030, speed: -0.26, w: W * 0.26, h: H * 0.30, alpha: 0.08, color: currentTheme.auroraB },
+          { yBase: H * 0.14, amp: 24, freq: 0.0019, speed: 0.22, w: W * 0.24, h: H * 0.28, alpha: 0.075, color: currentTheme.auroraC }
+        ];
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        for (let r = 0; r < ribbons.length; r++) {
+          const rb = ribbons[r];
+          const sprite = getGlowSprite(rb.color, 96);
+          ctx.globalAlpha = rb.alpha;
+          const nodes = 18;
+          for (let i = 0; i <= nodes; i++) {
+            const x = (i / nodes) * W;
+            const wave =
+              Math.sin((x + pxOffset * 26) * rb.freq + timeSec * rb.speed) * rb.amp +
+              Math.cos(x * rb.freq * 0.55 - timeSec * rb.speed * 0.65) * (rb.amp * 0.48);
+            const y = rb.yBase + wave;
+            ctx.drawImage(sprite, x - rb.w * 0.5, y - rb.h * 0.5, rb.w, rb.h);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function draw3DStar(cx, cy, scale, rotY, timeSec) {
+        const starRadius = 24 * scale;
+        const innerRadius = 9.5 * scale;
+        const points = 5;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        // Soft volumetric radial halo
+        const flareSize = 150 * scale * (0.94 + 0.08 * Math.sin(timeSec * 3.1));
+        const starSprite = getGlowSprite(currentTheme.starColor, 96);
+        ctx.globalAlpha = 0.92;
+        ctx.drawImage(starSprite, cx - flareSize * 0.5, cy - flareSize * 0.5, flareSize, flareSize);
+
+        // Rotating 3D-like light rays
+        ctx.translate(cx, cy);
+        for (let i = 0; i < 4; i++) {
+          const rayAngle = timeSec * 0.35 + (i * Math.PI) / 4;
+          const rayLen = (38 + (i % 2) * 16) * scale * (0.9 + 0.12 * Math.sin(timeSec * 2.4 + i));
+          ctx.save();
+          ctx.rotate(rayAngle);
+          const rayGrad = ctx.createLinearGradient(-rayLen, 0, rayLen, 0);
+          rayGrad.addColorStop(0, "rgba(255,255,255,0)");
+          rayGrad.addColorStop(0.5, hexToRgba(currentTheme.starColor, 0.55));
+          rayGrad.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = rayGrad;
+          ctx.fillRect(-rayLen, -1.3 * scale, rayLen * 2, 2.6 * scale);
+          ctx.restore();
+        }
+
+        // 3D foreshortened dual-layer star polygon
+        const spinFactor = 0.78 + 0.22 * Math.cos(rotY * 2);
+        ctx.scale(spinFactor, 1);
+
+        ctx.beginPath();
+        for (let i = 0; i < points * 2; i++) {
+          const r = i % 2 === 0 ? starRadius : innerRadius;
+          const a = (i * Math.PI) / points - Math.PI / 2;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        ctx.fillStyle = currentTheme.starColor;
+        ctx.globalAlpha = 0.95;
+        ctx.fill();
+
+        // Bright crystalline core
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.2 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function render(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const timeSec = now * 0.001;
+
+        // Smooth pointer tracking & inertia
+        smoothNormX += (targetNormX - smoothNormX) * 0.06;
+        smoothNormY += (targetNormY - smoothNormY) * 0.06;
+
+        const pxParallax = (smoothNormX - 0.5) * 2.0;
+        const pyParallax = (smoothNormY - 0.5) * 2.0;
+
+        autoRotY += dt * 0.28;
+        if (!isDragging) {
+          dragRotOffset += dragVelocity;
+          dragVelocity *= 0.94;
+        }
+        const rotY = autoRotY + dragRotOffset + pxParallax * 0.18;
+        const rotX = -0.10 + pyParallax * 0.08;
+
+        // 1. Deep Night Sky Gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        skyGrad.addColorStop(0, currentTheme.skyTop);
+        skyGrad.addColorStop(0.58, currentTheme.skyMid);
+        skyGrad.addColorStop(1, currentTheme.skyBot);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Twinkling Background Stars
+        for (let i = 0; i < bgStars.length; i++) {
+          const s = bgStars[i];
+          const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(timeSec * s.speed + s.phase));
+          const sx = s.x - pxParallax * 18 * s.depth;
+          const sy = s.y - pyParallax * 12 * s.depth;
+          ctx.fillStyle = "rgba(240, 247, 255, " + tw.toFixed(2) + ")";
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. Nordic Flowing Aurora
+        drawAurora(timeSec, pxParallax);
+
+        // 4. Far Background Bokeh Lights
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < bokehOrbs.length; i++) {
+          const b = bokehOrbs[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.y < -b.r) {
+            b.y = H + b.r;
+            b.x = Math.random() * W;
+          }
+          if (b.x < -b.r) b.x = W + b.r;
+          if (b.x > W + b.r) b.x = -b.r;
+
+          const bx = b.x - pxParallax * 26 * b.depth;
+          const by = b.y - pyParallax * 16 * b.depth;
+          const pulse = 0.75 + 0.25 * Math.sin(timeSec * 0.8 + b.phase);
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = currentTheme.bokehColors[b.colorIdx];
+          ctx.beginPath();
+          ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 5. Ambient Shooting Stars
+        nextAutoShootingStar -= dt;
+        if (nextAutoShootingStar <= 0) {
+          spawnShootingStar(false);
+          nextAutoShootingStar = 4.2 + Math.random() * 4.5;
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const st = shootingStars[i];
+          st.x += st.vx * dt;
+          st.y += st.vy * dt;
+          st.life -= st.decay * dt;
+          if (st.life <= 0) {
+            shootingStars.splice(i, 1);
+            continue;
+          }
+          const mag = Math.hypot(st.vx, st.vy) || 1;
+          const tx = st.x - (st.vx / mag) * st.len;
+          const ty = st.y - (st.vy / mag) * st.len;
+
+          const grad = ctx.createLinearGradient(st.x, st.y, tx, ty);
+          grad.addColorStop(0, "rgba(255, 255, 255, " + st.life.toFixed(2) + ")");
+          grad.addColorStop(0.35, hexToRgba(currentTheme.accent, st.life * 0.75));
+          grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = st.width;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.y);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+
+          const headSprite = getGlowSprite(currentTheme.accent, 48);
+          ctx.globalAlpha = st.life;
+          ctx.drawImage(headSprite, st.x - 10, st.y - 10, 20, 20);
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+
+        // 6. 3D Perspective Projection for Christmas Tree
+        const treeScaleBase = Math.min((W * 0.72) / 460, (H * 0.68) / 490, 1.15);
+        const centerX = W * 0.5;
+        const centerY = H * 0.53;
+        const fov = 700;
+        const camZ = 660;
+
+        const cosY = Math.cos(rotY);
+        const sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX);
+        const sinX = Math.sin(rotX);
+
+        projectedList.length = 0;
+
+        function projectPoint(x, y, z, color, radius, alpha, isOrnament) {
+          // Rotate Y
+          const rx = x * cosY - z * sinY;
+          const rz = x * sinY + z * cosY;
+          // Rotate X
+          const ry = y * cosX - rz * sinX;
+          const rz2 = y * sinX + rz * cosX;
+
+          const depth = camZ + rz2;
+          if (depth <= 50) return;
+
+          const pScale = (fov / depth) * treeScaleBase;
+          projectedList.push({
+            sx: centerX + rx * pScale,
+            sy: centerY + ry * pScale,
+            z: rz2,
+            size: radius * pScale,
+            color: color,
+            alpha: alpha,
+            isOrnament: isOrnament
+          });
+        }
+
+        // Ground pool reflection
+        for (let i = 0; i < basePoolParticles.length; i++) {
+          const p = basePoolParticles[i];
+          const tw = 0.38 + 0.35 * Math.sin(timeSec * 1.8 + p.phase);
+          projectPoint(p.x, p.y, p.z, currentTheme.foliageColors[p.colorIdx], p.size, tw, false);
+        }
+
+        // Gift boxes around base
+        for (let i = 0; i < giftParticles.length; i++) {
+          const g = giftParticles[i];
+          projectPoint(g.x, g.y, g.z, currentTheme.ornamentColors[g.colorIdx], g.size, 0.85, false);
+        }
+
+        // Foliage particles
+        for (let i = 0; i < foliageParticles.length; i++) {
+          const p = foliageParticles[i];
+          const tw = p.alpha * (0.62 + 0.38 * Math.sin(timeSec * p.twinkleSpeed + p.phase));
+          projectPoint(p.x, p.y, p.z, currentTheme.foliageColors[p.colorIdx], p.size, tw, false);
+        }
+
+        // Spiral ascending luminous ribbon
+        for (let i = 0; i < ribbonParticles.length; i++) {
+          const r = ribbonParticles[i];
+          const wave = 0.55 + 0.45 * Math.sin(timeSec * 3.4 - r.norm * 14 + r.strand * Math.PI);
+          projectPoint(r.x, r.y, r.z, currentTheme.ribbonColors[r.colorIdx], r.size * (0.85 + 0.45 * wave), 0.72 + 0.28 * wave, false);
+        }
+
+        // 3D Ornament spheres
+        for (let i = 0; i < ornamentParticles.length; i++) {
+          const o = ornamentParticles[i];
+          const pulse = 0.86 + 0.14 * Math.sin(timeSec * 2.2 + o.phase);
+          projectPoint(o.x, o.y, o.z, currentTheme.ornamentColors[o.colorIdx], o.size * pulse, 0.94, true);
+        }
+
+        // Sort back-to-front by Z depth
+        projectedList.sort((a, b) => b.z - a.z);
+
+        // Draw Tree Soft Core Ambient Glow
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const treeGlow = ctx.createRadialGradient(centerX, centerY + 20 * treeScaleBase, 10, centerX, centerY + 20 * treeScaleBase, 240 * treeScaleBase);
+        treeGlow.addColorStop(0, hexToRgba(currentTheme.accent, 0.14));
+        treeGlow.addColorStop(0.5, hexToRgba(currentTheme.foliageColors[0], 0.08));
+        treeGlow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = treeGlow;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY + 20 * treeScaleBase, 240 * treeScaleBase, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Render sorted 3D tree particles using pre-baked glow sprites
+        for (let i = 0; i < projectedList.length; i++) {
+          const pt = projectedList[i];
+          const sprite = getGlowSprite(pt.color, 64);
+          const drawSize = pt.size * (pt.isOrnament ? 2.5 : 3.0);
+
+          ctx.globalAlpha = pt.alpha;
+          ctx.drawImage(sprite, pt.sx - drawSize * 0.5, pt.sy - drawSize * 0.5, drawSize, drawSize);
+
+          if (pt.isOrnament) {
+            // Crisp jewel sphere core + highlight
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = pt.alpha * 0.92;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.sx, pt.sy, pt.size * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "rgba(255,255,255,0.85)";
+            ctx.beginPath();
+            ctx.arc(pt.sx - pt.size * 0.2, pt.sy - pt.size * 0.2, Math.max(1, pt.size * 0.18), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalCompositeOperation = "lighter";
+          }
+        }
+        ctx.restore();
+
+        // 7. 3D Top Star at Apex
+        const starY = -248;
+        const starRy = starY * cosX;
+        const starRz = starY * sinX;
+        const starScale = (fov / (camZ + starRz)) * treeScaleBase;
+        draw3DStar(centerX, centerY + starRy * starScale, starScale, rotY, timeSec);
+
+        // 8. Fireworks Particle Bursts
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let f = fireworks.length - 1; f >= 0; f--) {
+          const fw = fireworks[f];
+          let aliveCount = 0;
+          for (let p = 0; p < fw.particles.length; p++) {
+            const pt = fw.particles[p];
+            if (pt.life <= 0) continue;
+            pt.prevX = pt.x;
+            pt.prevY = pt.y;
+            pt.vx *= 0.975;
+            pt.vy = pt.vy * 0.975 + 52 * dt; // gentle gravity
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.life -= pt.decay * dt;
+
+            if (pt.life <= 0) continue;
+            aliveCount++;
+
+            ctx.strokeStyle = hexToRgba(pt.color, pt.life * 0.72);
+            ctx.lineWidth = Math.max(1, pt.size * 0.75);
+            ctx.beginPath();
+            ctx.moveTo(pt.prevX, pt.prevY);
+            ctx.lineTo(pt.x, pt.y);
+            ctx.stroke();
+
+            const sp = getGlowSprite(pt.color, 48);
+            const sz = pt.size * 4.5 * pt.life;
+            ctx.globalAlpha = pt.life;
+            ctx.drawImage(sp, pt.x - sz * 0.5, pt.y - sz * 0.5, sz, sz);
+            ctx.globalAlpha = 1;
+          }
+          if (aliveCount === 0) {
+            fireworks.splice(f, 1);
+          }
+        }
+        ctx.restore();
+
+        // 9. Multi-layered 3D Falling Snow (Foreground + Midground + Far)
+        const snowSprite = getGlowSprite("#e8f4ff", 48);
+        const wind = pxParallax * 42;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < snow3D.length; i++) {
+          const fl = snow3D[i];
+          fl.phase += fl.swayFreq * dt;
+          fl.y += fl.speedY * dt;
+          fl.x += (Math.sin(fl.phase) * fl.swayAmp + wind) * dt;
+
+          const wrapH = H * 0.72;
+          const wrapW = W * 0.85;
+          if (fl.y > wrapH) {
+            fl.y = -wrapH;
+            fl.x = (Math.random() - 0.5) * W * 1.6;
+          }
+          if (fl.x > wrapW) fl.x = -wrapW;
+          if (fl.x < -wrapW) fl.x = wrapW;
+
+          const depth = camZ + fl.z;
+          if (depth <= 60) continue;
+          const pScale = fov / depth;
+          const sx = W * 0.5 + fl.x * pScale;
+          const sy = H * 0.5 + fl.y * pScale;
+          if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+
+          const drawR = fl.size * pScale * 3.8;
+          ctx.globalAlpha = fl.alpha * Math.min(1, pScale * 0.85);
+          ctx.drawImage(snowSprite, sx - drawR * 0.5, sy - drawR * 0.5, drawR, drawR);
+        }
+        ctx.restore();
+
+        requestAnimationFrame(render);
+      }
+
+      // =========================================================================
+      // 11. Boot
+      // =========================================================================
+      window.addEventListener("resize", resize);
+      buildTreeGeometry();
+      resize();
+      applyTheme("classic");
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
